@@ -1,6 +1,6 @@
 // Uygulamanın internetsiz açılabilmesi için dosyaları telefonda saklar.
 // Sadece uygulamanın kendi dosyalarına dokunur; harcama verilerinize erişmez, bir yere göndermez.
-const CACHE = 'harcama-takip-v7';
+const CACHE = 'harcama-takip-v8';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => {
   // önbelleği atlayıp sunucudaki en yeni dosyaları al

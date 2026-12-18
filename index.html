@@ -117,6 +117,16 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--acc);outli
 .limits{display:grid;grid-template-columns:repeat(2,1fr);gap:8px 16px}
 .limits label{display:grid;grid-template-columns:1fr 140px;align-items:center;gap:8px;font-size:14px}
 .limits input{border:1px solid var(--line);border-radius:9px;padding:7px 9px;text-align:right}
+.modal{position:fixed;inset:0;background:rgba(20,30,27,.45);z-index:60;display:flex;align-items:center;justify-content:center;padding:16px}
+.modal[hidden]{display:none}
+.mbox{background:#fff;border-radius:16px;padding:18px;max-width:460px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.25);max-height:90vh;overflow:auto}
+.mbox h3{margin:0 0 6px;font-size:17px}
+.mbox p{margin:0 0 12px;font-size:14px;word-break:break-word}
+.mact{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.mact .btn{flex:1}
+.lrule{display:flex;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.lrule .pat{font-weight:600;flex:1 1 180px;word-break:break-word}
+.lrule select{border:1px solid var(--line);border-radius:9px;padding:6px 8px;background:#fff;flex:0 1 190px}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:#1d2b27;color:#fff;padding:11px 16px;border-radius:12px;opacity:0;pointer-events:none;transition:.25s;z-index:50;max-width:min(92vw,520px);font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.2)}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 #toast.warn{background:#8a5300}#toast.err{background:#a11d1d}
@@ -210,6 +220,13 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--acc);outli
   <section id="ayarlar" class="tab"></section>
 </main>
 <div id="toast" role="status" aria-live="polite"></div>
+<div class="modal" id="learnModal" hidden><div class="mbox" role="dialog" aria-modal="true" aria-labelledby="lmTitle">
+  <h3 id="lmTitle"></h3>
+  <p class="muted" id="lmText"></p>
+  <label class="f">Açıklamasında şu ifade geçenler<input id="lmPat" autocomplete="off" autocapitalize="characters"></label>
+  <div class="hint" id="lmCount"></div>
+  <div class="mact"><button class="btn" id="lmYes">✅ Hatırla</button><button class="btn ghost" id="lmNo">Sadece bu kayıt</button></div>
+</div></div>
 <input type="file" id="restoreFile" accept=".json,application/json,text/plain" hidden>
 
 <script>/*! xlsx.js (C) 2013-present SheetJS -- http://sheetjs.com */
@@ -242,7 +259,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
    Veriler tarayıcının yerel deposunda (localStorage) durur.
    ========================================================= */
 const KEY = 'harcamaTakip.v1';
-const APP_VERSION = 7;
+const APP_VERSION = 8;
 const HAS_SW = 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost');
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -277,7 +294,8 @@ const KW = {
 };
 const KW_LIST = Object.entries(KW).flatMap(([c, arr]) => arr.map(k => [k, c])).sort((a, b) => b[0].length - a[0].length);
 
-const STOP = new Set(['TR','TUR','TURKEY','TURKIYE','ISTANBUL','IST','ANKARA','IZMIR','BURSA','ANTALYA','KOCAELI','POS','AS','LTD','STI','SAN','TIC','VE','PAZ','MAG','MAGAZACILIK','TICARET','SANAYI','LIMITED','SIRKETI','SUBE','SUBESI','ODEME','ODEMESI','ALISVERIS','KART','KREDI','ILE','WWW','COM','NET','IYZICO','IYZ','PAYTR','PARAM','PAYU','SIPAY','ODEAL','MOKA','CRAFTGATE','INTERNET','ONLINE','HTTPS','HTTP','EST','THE','CO','INC','LLC','BV','GMBH','IRL','SATIS','HIZMETLERI','HIZMET','TEMASSIZ','TAKSIT','PESIN','SANAL','ISLEM','ISLEMI']);
+const STOP = new Set(['TR','TUR','TURKEY','TURKIYE','ISTANBUL','IST','ANKARA','IZMIR','BURSA','ANTALYA','KOCAELI','POS','AS','LTD','STI','SAN','TIC','VE','PAZ','MAG','MAGAZACILIK','TICARET','SANAYI','LIMITED','SIRKETI','SUBE','SUBESI','ODEME','ODEMESI','ALISVERIS','KART','KREDI','ILE','WWW','COM','NET','IYZICO','IYZ','PAYTR','PARAM','PAYU','SIPAY','ODEAL','MOKA','CRAFTGATE','INTERNET','ONLINE','HTTPS','HTTP','EST','THE','CO','INC','LLC','BV','GMBH','IRL','SATIS','HIZMETLERI','HIZMET','TEMASSIZ','TAKSIT','PESIN','SANAL','ISLEM','ISLEMI','YURT','ICI','YURTICI','DISI','YURTDISI','HARCAMA','HARCAMASI','HARCAMALARI','KARTI','KARTLA','BANKA','BANKASI','DEBIT','CREDIT','PURCHASE','CONTACTLESS','PROVIZYON','TAKSITLI','MOBIL','KK','BK','ALIS','ISYERI','UYE','NO','REF','TUTAR','TUTARI','AIDATSIZ','BONUS','WORLD','MAXIMUM','AXESS','CARDFINANS','PARAF','BANKKART']);
+const TRANSFER_WORDS = new Set(['HAVALE','EFT','FAST','GELEN','GIDEN','PARA','TRANSFERI','TRANSFER','VIRMAN','ACIKLAMA','GONDEREN','ALICI','IBAN','HESABA','HESAPTAN','HESAP','NOLU','REF','REFERANS','MOBIL','SUBE','ATM','YATAN','YATIRILAN','ODEMESI','ODEME','MASRAF']);
 
 function norm(s){
   return String(s ?? '').toLocaleUpperCase('tr-TR')
@@ -295,9 +313,23 @@ function merchantKey(desc){
 }
 const prettyKey = k => k.toLowerCase().replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toUpperCase());
 
+/* Öğrenilen kurallar: “açıklamasında şu ifade geçenler → kategori”. Kullanıcı görür, düzenler, siler. */
+function findRule(kind, desc){
+  const n = ' ' + norm(desc) + ' ';
+  let best = null;
+  for (const r of db.lrules) if (r.kind === kind && n.includes(' ' + r.pat + ' ') && (!best || r.pat.length > best.pat.length)) best = r;
+  return best;
+}
+// "YURT ICI POS CASUAL DINING KADIKOY" -> "CASUAL DINING"
+function suggestPattern(desc){
+  const all = norm(desc).split(' ').filter(Boolean);
+  let toks = all.filter(t => !STOP.has(t) && !TRANSFER_WORDS.has(t) && !/^\d+$/.test(t) && t.length > 1 && !(t.length >= 6 && /\d/.test(t) && /[A-Z]/.test(t)));
+  if (!toks.length) toks = all;
+  return toks.slice(0, 2).join(' ');
+}
 function categorize(desc){
-  const k = merchantKey(desc);
-  if (db.rules[k]) return { cat: db.rules[k], how: 'learned' };
+  const rule = findRule('gider', desc);
+  if (rule) return { cat: rule.cat, how: 'learned' };
   const n = ' ' + norm(desc) + ' ';
   for (const [kw, cat] of KW_LIST){
     if (kw.length <= 4 ? n.includes(' ' + kw + ' ') : n.includes(kw)) return { cat, how: 'auto' };
@@ -363,13 +395,26 @@ function parseAmount(v){
 }
 
 /* ---------- Veri deposu ---------- */
-let storageOK = true;
-function defaults(){ return { v: 1, budget: 0, limits: {}, txns: [], rules: {}, subs: {}, methods: ['Nakit', 'Kredi kartı', 'Banka kartı'], lastPay: '', lastImportPay: '', incomes: [], recInc: [], recDone: {}, incRules: {}, imports: [], assets: [], prices: {} }; }
+let storageOK = true, loadFailed = false; // loadFailed: kayıtlı veri okunamadıysa üzerine asla yazma
+function defaults(){ return { v: 1, budget: 0, limits: {}, txns: [], rules: {}, subs: {}, methods: ['Nakit', 'Kredi kartı', 'Banka kartı'], lastPay: '', lastImportPay: '', incomes: [], recInc: [], recDone: {}, incRules: {}, imports: [], assets: [], prices: {}, lrules: [], learnMode: 'ask' }; }
+function normalizeDb(raw){
+  const d = Object.assign(defaults(), raw);
+  // eski sürümün gizli "ilk kelime" kurallarını görünür, düzenlenebilir kurallara taşı
+  for (const [k, c] of Object.entries(d.rules || {})) if (!d.lrules.some(r => r.kind === 'gider' && r.pat === k)) d.lrules.push({ id: uid(), kind: 'gider', pat: k, cat: c });
+  for (const [k, c] of Object.entries(d.incRules || {})) if (!d.lrules.some(r => r.kind === 'gelir' && r.pat === k)) d.lrules.push({ id: uid(), kind: 'gelir', pat: k, cat: c });
+  d.rules = {}; d.incRules = {};
+  d.txns.forEach(t => { t.mkey = merchantKey(t.desc); });
+  d.incomes.forEach(t => { t.mkey = incomeKey(t.desc); });
+  return d;
+}
 function load(){
   try {
     localStorage.setItem(KEY + '.test', '1'); localStorage.removeItem(KEY + '.test');
     const raw = localStorage.getItem(KEY);
-    if (raw){ const d = Object.assign(defaults(), JSON.parse(raw)); d.txns.forEach(t => { if (!t.mkey) t.mkey = merchantKey(t.desc); }); d.incomes.forEach(t => { if (!t.mkey) t.mkey = incomeKey(t.desc); }); return d; }
+    if (raw){
+      try { return normalizeDb(JSON.parse(raw)); }
+      catch (e){ loadFailed = true; console.error(e); try { localStorage.setItem(KEY + '.kurtarma', raw); } catch (_){} }
+    }
   } catch (e) { storageOK = false; }
   return defaults();
 }
@@ -377,6 +422,7 @@ let db = load();
 let memo = null;
 function save(){
   memo = null;
+  if (loadFailed){ toast('Kayıtlı veriler okunamadı; silinmemesi için kaydetmiyorum. Lütfen sayfayı yenileyin.', 'err'); return; }
   try { localStorage.setItem(KEY, JSON.stringify(db)); }
   catch (e) { storageOK = false; toast('Uyarı: veriler kaydedilemedi!', 'err'); }
 }
@@ -429,7 +475,6 @@ const INC_TYPES = [['Maaş','💼'], ['Aile desteği','👪'], ['Ek gelir','💰
 const INC_NAMES = INC_TYPES.map(x => x[0]);
 const incIcon = t => (INC_TYPES.find(x => x[0] === t) || INC_TYPES[4])[1];
 const incOptions = sel => INC_NAMES.map(c => `<option ${c === sel ? 'selected' : ''}>${esc(c)}</option>`).join('');
-const TRANSFER_WORDS = new Set(['HAVALE','EFT','FAST','GELEN','GIDEN','PARA','TRANSFERI','TRANSFER','VIRMAN','ACIKLAMA','GONDEREN','ALICI','IBAN','HESABA','HESAPTAN','HESAP','NOLU','REF','REFERANS','MOBIL','SUBE','ATM','YATAN','YATIRILAN','ODEMESI','ODEME','MASRAF']);
 // Gelirlerde kişiyi ayırt etmek için: "HAVALE - AHMET YILMAZ" -> "AHMET YILMAZ"
 function incomeKey(desc){
   const all = norm(desc).split(' ').filter(Boolean);
@@ -438,8 +483,8 @@ function incomeKey(desc){
   return toks.slice(0, 2).join(' ') || '?';
 }
 function categorizeIncome(desc){
-  const k = incomeKey(desc);
-  if (db.incRules[k]) return { type: db.incRules[k], how: 'learned' };
+  const rule = findRule('gelir', desc);
+  if (rule) return { type: rule.cat, how: 'learned' };
   const n = ' ' + norm(desc) + ' ';
   if (/MAAS|UCRET|BORDRO|SALARY|PAYROLL|PERSONEL ODEME/.test(n)) return { type: 'Maaş', how: 'auto' };
   if (/IADE|REFUND|CASHBACK|GERI ODEME|IPTAL/.test(n)) return { type: 'İade', how: 'auto' };
@@ -503,7 +548,7 @@ function stats(m){
 }
 
 /* ---------- Arayüz durumu ---------- */
-const ui = { assetEdit: null, tab: 'ozet', month: todayStr().slice(0, 7), search: '', catF: '', payF: '', imp: null, addKind: 'gider' };
+const ui = { learn: null, assetEdit: null, tab: 'ozet', month: todayStr().slice(0, 7), search: '', catF: '', payF: '', imp: null, addKind: 'gider' };
 const payIcon = m => !m ? '❔' : /nakit/i.test(m) ? '💵' : '💳';
 const payName = m => m || 'Belirtilmemiş';
 const payOptions = sel => `<option value="" ${!sel ? 'selected' : ''}>— belirtilmedi —</option>` + db.methods.map(m => `<option ${m === sel ? 'selected' : ''}>${esc(m)}</option>`).join('');
@@ -649,7 +694,7 @@ function renderOzet(){
 }
 
 function txRow(t){
-  const how = t.manual ? '' : (db.rules[t.mkey] ? '<span class="tag learn">öğrenildi</span>' : '');
+  const how = t.manual ? '' : (findRule('gider', t.desc) ? '<span class="tag learn">öğrenildi</span>' : '');
   return `<div class="tx" data-id="${t.id}">
     <div class="d">${trDate(t.date)}</div>
     <div class="ds" title="${esc(t.desc)}">${esc(t.desc)}${how}</div>
@@ -737,22 +782,23 @@ function addIncome(e){
   if (amt == null || amt <= 0){ toast('Tutarı doğru yazın, ör. 5000', 'warn'); $('#iAmt').focus(); return; }
   const chosen = $('#iType').value;
   const t = { id: uid(), date, desc, amount: Math.round(Math.abs(amt) * 100) / 100, mkey: incomeKey(desc), src: 'elle' };
-  if (chosen){ t.type = chosen; t.manual = true; if (categorizeIncome(desc).type !== chosen) db.incRules[t.mkey] = chosen; }
-  else t.type = categorizeIncome(desc).type;
+  const autoType = categorizeIncome(desc).type;
+  if (chosen){ t.type = chosen; t.manual = true; }
+  else t.type = autoType;
   db.incomes.push(t); save();
   ui.month = date.slice(0, 7);
   render();
   $('#iDesc').value = ''; $('#iAmt').value = ''; $('#iType').value = '';
   $('#iDesc').focus();
   toast(`Gelir eklendi: ${desc} +${fmt(t.amount)} (${t.type})`);
+  if (chosen && chosen !== autoType) askLearn('gelir', t.id, chosen);
 }
 function setIncType(id, type){
   const t = db.incomes.find(x => x.id === id); if (!t || t.type === type) return;
-  t.type = type; t.manual = true; db.incRules[t.mkey] = type;
-  let n = 0;
-  db.incomes.forEach(x => { if (x !== t && x.mkey === t.mkey && !x.manual && x.type !== type){ x.type = type; n++; } });
+  t.type = type; t.manual = true;
   save(); render();
-  toast(`Tamam! “${prettyKey(t.mkey)}” bundan sonra hep ${type} olacak.${n ? ` ${n} benzer gelir de düzeltildi.` : ''}`);
+  toast(`Tür değişti: ${type}`);
+  askLearn('gelir', t.id, type);
 }
 function updateGuess(){
   const g = $('#fGuess'); if (!g) return;
@@ -771,8 +817,9 @@ function addTxn(e){
   const t = { id: uid(), date, desc, amount: Math.round(Math.abs(amt) * 100) / 100, mkey: merchantKey(desc), src: 'elle' };
   if (pay) t.pay = pay;
   db.lastPay = pay;
-  if (chosen){ t.cat = chosen; t.manual = true; if (categorize(desc).cat !== chosen) db.rules[t.mkey] = chosen; }
-  else t.cat = categorize(desc).cat;
+  const autoCat = categorize(desc).cat;
+  if (chosen){ t.cat = chosen; t.manual = true; }
+  else t.cat = autoCat;
   const before = limitPct(date.slice(0, 7), t.cat);
   db.txns.push(t); save();
   ui.month = date.slice(0, 7);
@@ -780,6 +827,7 @@ function addTxn(e){
   render();
   $('#fDesc').focus();
   if (!limitWarn(date.slice(0, 7), t.cat, before)) toast(`Eklendi: ${desc} — ${fmt(t.amount)} (${t.cat})`);
+  if (chosen && chosen !== autoCat) askLearn('gider', t.id, chosen);
 }
 function limitPct(m, c){ const lim = +db.limits[c]; if (!(lim > 0)) return 0; return stats(m).byCat[c] / lim * 100 || 0; }
 function limitWarn(m, c, before){
@@ -791,12 +839,10 @@ function limitWarn(m, c, before){
 function setCat(id, cat){
   const t = db.txns.find(x => x.id === id); if (!t || t.cat === cat) return;
   const before = limitPct(t.date.slice(0, 7), cat);
-  t.cat = cat; t.manual = true; db.rules[t.mkey] = cat;
-  let n = 0;
-  db.txns.forEach(x => { if (x !== t && x.mkey === t.mkey && !x.manual && x.cat !== cat){ x.cat = cat; n++; } });
+  t.cat = cat; t.manual = true;
   save(); render();
-  if (!limitWarn(t.date.slice(0, 7), cat, before))
-    toast(`Tamam! “${prettyKey(t.mkey)}” bundan sonra hep ${cat} olacak.${n ? ` ${n} benzer harcama da düzeltildi.` : ''}`);
+  if (!limitWarn(t.date.slice(0, 7), cat, before)) toast(`Kategori değişti: ${cat}`);
+  askLearn('gider', t.id, cat);
 }
 function delTxn(id){
   const t = db.txns.find(x => x.id === id); if (!t) return;
@@ -1052,7 +1098,7 @@ function doImport(){
   for (const x of chosen){
     const t = { id: uid(), date: x.date, desc: x.desc, amount: x.amount, cat: x.cat, mkey: merchantKey(x.desc), src: 'ekstre', imp: batch };
     if (I.pay) t.pay = I.pay;
-    if (x.userSet){ t.manual = true; db.rules[t.mkey] = x.cat; }
+    if (x.userSet) t.manual = true;
     db.txns.push(t);
     months[x.date.slice(0, 7)] = (months[x.date.slice(0, 7)] || 0) + 1;
     touched.add(x.date.slice(0, 7) + '|' + x.cat);
@@ -1064,7 +1110,7 @@ function doImport(){
     const autos = db.incomes.filter(t => t.src === 'duzenli' && t.type === x.type && t.date.startsWith(m));
     if (autos.length){ const a = autos.sort((p, q) => Math.abs(p.amount - x.amount) - Math.abs(q.amount - x.amount))[0]; db.incomes = db.incomes.filter(t => t !== a); }
     const t = { id: uid(), date: x.date, desc: x.desc, amount: x.amount, type: x.type, mkey: incomeKey(x.desc), src: 'ekstre', imp: batch };
-    if (x.userSet){ t.manual = true; db.incRules[t.mkey] = x.type; }
+    if (x.userSet) t.manual = true;
     db.incomes.push(t);
     months[m] = (months[m] || 0) + 1;
   }
@@ -1232,12 +1278,67 @@ function saveAsset(e){
   if (!wasEdit && !k.fixed && !(db.prices[kind] && db.prices[kind].p > 0)){ const i = document.querySelector(`[data-price="${kind}"]`); if (i){ i.scrollIntoView({ block: 'center' }); i.focus(); } }
 }
 
+/* ---------- Öğrenme penceresi ---------- */
+const learnList = kind => kind === 'gider' ? db.txns : db.incomes;
+const valOf = (kind, x) => kind === 'gider' ? x.cat : x.type;
+function askLearn(kind, id, val){
+  if (db.learnMode === 'off') return;
+  const t = learnList(kind).find(x => x.id === id); if (!t) return;
+  ui.learn = { kind, id, val };
+  const label = kind === 'gider' ? catLabel(val) : `${incIcon(val)} ${esc(val)}`;
+  $('#lmTitle').innerHTML = `${kind === 'gider' ? 'Kategori' : 'Gelir türü'} değişti: ${label}`;
+  $('#lmText').innerHTML = `“${esc(t.desc)}”<br>Benzerleri için de hatırlayayım mı? Hangi ifadeye bakacağımı aşağıdan değiştirebilirsiniz.`;
+  $('#lmPat').value = suggestPattern(t.desc);
+  $('#learnModal').hidden = false;
+  updateLearnCount();
+  setTimeout(() => $('#lmPat').focus(), 50);
+}
+function learnMatches(kind, id, pat){
+  return learnList(kind).filter(x => x.id !== id && !x.manual && (' ' + norm(x.desc) + ' ').includes(' ' + pat + ' '));
+}
+function updateLearnCount(){
+  const L = ui.learn; if (!L) return;
+  const pat = norm($('#lmPat').value), el = $('#lmCount'), yes = $('#lmYes');
+  const t = learnList(L.kind).find(x => x.id === L.id);
+  const word = L.kind === 'gider' ? 'harcama' : 'gelir';
+  if (pat.length < 2){ el.innerHTML = 'En az 2 harf yazın.'; yes.disabled = true; return; }
+  if (!(' ' + norm(t.desc) + ' ').includes(' ' + pat + ' ')){ el.innerHTML = '⚠️ Bu ifade bu kaydın açıklamasında geçmiyor. Açıklamadaki kelimelerden birini yazın.'; yes.disabled = true; return; }
+  if (pat.split(' ').every(w => STOP.has(w) || TRANSFER_WORDS.has(w) || /^\d+$/.test(w))){ el.innerHTML = '⚠️ Bunlar bankanın eklediği kelimeler, mağaza adı değil (tüm kart harcamalarında geçer). Mağazanın adını yazın.'; yes.disabled = true; return; }
+  yes.disabled = false;
+  const m = learnMatches(L.kind, L.id, pat), ch = m.filter(x => valOf(L.kind, x) !== L.val);
+  const total = learnList(L.kind).length;
+  let msg = ch.length ? `Bu ifadeyi içeren <b>${ch.length}</b> ${word} daha <b>${esc(L.val)}</b> olacak; bundan sonra gelenler de.` : `Şu an değişecek başka ${word} yok; bundan sonra gelenler <b>${esc(L.val)}</b> olacak.`;
+  if (ch.length) msg += `<br><small>${ch.slice(0, 3).map(x => esc(x.desc)).join(' · ')}${ch.length > 3 ? ' …' : ''}</small>`;
+  if (m.length >= 8 && m.length > total * 0.25) msg = `<span style="color:var(--bad)">⚠️ Bu ifade çok genel görünüyor (${m.length} kayıtta geçiyor). Daha belirgin bir kelime yazın.</span><br>` + msg;
+  el.innerHTML = msg;
+}
+function closeLearn(remember){
+  const L = ui.learn; if (!L) return;
+  $('#learnModal').hidden = true; ui.learn = null;
+  if (!remember){ toast(L.kind === 'gider' ? 'Sadece bu harcama değişti.' : 'Sadece bu gelir değişti.'); return; }
+  const pat = norm($('#lmPat').value);
+  const ex = db.lrules.find(r => r.kind === L.kind && r.pat === pat);
+  if (ex) ex.cat = L.val; else db.lrules.push({ id: uid(), kind: L.kind, pat, cat: L.val });
+  const ch = learnMatches(L.kind, L.id, pat).filter(x => valOf(L.kind, x) !== L.val);
+  ch.forEach(x => { if (L.kind === 'gider') x.cat = L.val; else x.type = L.val; });
+  save(); render();
+  toast(`Hatırlandı: “${pat}” geçenler → ${L.val}.${ch.length ? ` ${ch.length} kayıt güncellendi.` : ''}`);
+}
+// kurallar değişince elle düzeltilmemiş kayıtların kategorisini yeniden hesapla
+function recategorizeAll(){
+  let n = 0;
+  db.txns.forEach(t => { if (t.manual) return; const c = categorize(t.desc).cat; if (c !== t.cat){ t.cat = c; n++; } });
+  db.incomes.forEach(t => { if (t.manual || t.src === 'duzenli') return; const c = categorizeIncome(t.desc).type; if (c !== t.type){ t.type = c; n++; } });
+  return n;
+}
+
 /* ---------- AYARLAR ---------- */
 function renderAyarlar(){
   const el = $('#ayarlar');
-  const rules = Object.entries(db.rules).sort((a, b) => a[0].localeCompare(b[0], 'tr'));
+  const ruleRow = r => `<div class="lrule"><span class="pat">“${esc(r.pat)}” geçenler →</span><select data-lrcat="${r.id}" aria-label="Kategori">${r.kind === 'gider' ? catOptions(r.cat) : incOptions(r.cat)}</select><button class="btn ghost small" data-lredit="${r.id}" title="İfadeyi değiştir" aria-label="İfadeyi değiştir">✎</button><button class="btn danger small" data-lrdel="${r.id}" title="Sil" aria-label="Sil">×</button></div>`;
+  const gR = db.lrules.filter(r => r.kind === 'gider').sort((a, b) => a.pat.localeCompare(b.pat, 'tr'));
+  const iR = db.lrules.filter(r => r.kind === 'gelir').sort((a, b) => a.pat.localeCompare(b.pat, 'tr'));
   const nSample = db.txns.filter(t => t.src === 'ornek').length + db.incomes.filter(t => t.src === 'ornek').length;
-  const irules = Object.entries(db.incRules).sort((a, b) => a[0].localeCompare(b[0], 'tr'));
   el.innerHTML = `
     <h2>Aylık bütçe</h2>
     <div class="panel">
@@ -1269,11 +1370,14 @@ function renderAyarlar(){
       <div class="rules">${db.methods.map((m, i) => `<span class="rule">${payIcon(m)} ${esc(m)} <small class="muted">(${db.txns.filter(t => t.pay === m).length})</small><button data-renpay="${i}" title="Adını değiştir" aria-label="Adını değiştir">✎</button><button data-delpay="${i}" title="Sil" aria-label="Sil">×</button></span>`).join('')}</div>
       <div class="row2" style="margin-top:12px"><label class="f" style="flex:1;max-width:280px">Yeni kart / hesap<input id="newPay" maxlength="40" placeholder="ör. Garanti Bonus"></label><button class="btn" id="addPay" style="align-self:flex-end">➕ Ekle</button></div>
     </div>
-    <h2>Öğrenilen kategoriler</h2>
+    <h2>Öğrenilenler</h2>
     <div class="panel">
-      ${rules.length ? `<p class="hint" style="margin-top:0">Düzelttiğiniz kategoriler burada. Silerseniz o yer için tekrar otomatik tahmin yapılır.</p><div class="rules">${rules.map(([k, c]) => `<span class="rule">${esc(prettyKey(k))} → ${catLabel(c)}<button data-unrule="${esc(k)}" title="Unut" aria-label="Unut">×</button></span>`).join('')}</div>`
-        : `<p class="muted" style="margin:0">Henüz yok. Bir harcamanın kategorisini değiştirdiğinizde burada görünecek.</p>`}
-      ${irules.length ? `<p class="hint">Gelir türleri:</p><div class="rules">${irules.map(([k, c]) => `<span class="rule">${esc(prettyKey(k))} → ${incIcon(c)} ${esc(c)}<button data-unirule="${esc(k)}" title="Unut" aria-label="Unut">×</button></span>`).join('')}</div>` : ''}
+      <label class="f" style="max-width:340px">Bir kategoriyi düzelttiğimde
+        <select id="learnMode"><option value="ask" ${db.learnMode !== 'off' ? 'selected' : ''}>Benzerleri için hatırlayayım mı diye sor</option><option value="off" ${db.learnMode === 'off' ? 'selected' : ''}>Hiç hatırlama, sadece o kaydı değiştir</option></select></label>
+      ${gR.length || iR.length ? `<p class="hint">Açıklamasında yazan ifadeye göre çalışır. İfadeyi ✎ ile, kategoriyi kutudan değiştirebilirsiniz. Silerseniz, o kuralla değişmiş kayıtlar otomatik tahmine döner (elle düzelttikleriniz değişmez).</p>` : `<p class="muted" style="margin:10px 0 0">Henüz öğrenilen bir şey yok.</p>`}
+      ${gR.length ? `<p class="hint" style="font-weight:700;color:var(--ink)">Harcamalar</p>${gR.map(ruleRow).join('')}` : ''}
+      ${iR.length ? `<p class="hint" style="font-weight:700;color:var(--ink)">Gelirler</p>${iR.map(ruleRow).join('')}` : ''}
+      ${gR.length + iR.length ? `<div class="toolbar"><button class="btn danger small" data-act="lrclear">🗑️ Öğrenilenlerin tümünü sil</button></div>` : ''}
     </div>
     <h2>Yedekleme</h2>
     <div class="panel">
@@ -1396,7 +1500,7 @@ async function restore(file){
     const d = JSON.parse(await file.text());
     if (!d || !Array.isArray(d.txns)) throw new Error();
     if (!confirm(`Yedekte ${d.txns.length} harcama var. Şu anki verilerin yerine geçsin mi?`)) return;
-    db = Object.assign(defaults(), d); db.txns.forEach(t => { if (!t.mkey) t.mkey = merchantKey(t.desc); });
+    db = normalizeDb(d); db.txns.forEach(t => { if (!t.mkey) t.mkey = merchantKey(t.desc); });
     save(); render(); toast('Yedek geri yüklendi.');
   } catch (e) { toast('Bu dosya geçerli bir yedek değil.', 'err'); }
 }
@@ -1438,7 +1542,7 @@ function sampleData(){
 
 /* ---------- Olaylar ---------- */
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-kind],[data-idel],[data-iamt],#addRec,[data-delrec],[data-editrec],[data-unirule],[data-delimp],[data-aedit],[data-adel],#savePrices,#aCancel,[data-go],[data-act],[data-renpay],[data-delpay],#addPay,[data-del],[data-ans],[data-notsub],[data-unrule],[data-all],#doImport,#cancelImport,#saveBudget,#saveLimits,#reportBtn,#prevM,#nextM,nav#tabs button');
+  const t = e.target.closest('[data-kind],[data-idel],[data-iamt],#addRec,[data-delrec],[data-editrec],[data-lrdel],[data-lredit],#lmYes,#lmNo,#learnModal,[data-delimp],[data-aedit],[data-adel],#savePrices,#aCancel,[data-go],[data-act],[data-renpay],[data-delpay],#addPay,[data-del],[data-ans],[data-notsub],[data-all],#doImport,#cancelImport,#saveBudget,#saveLimits,#reportBtn,#prevM,#nextM,nav#tabs button');
   if (!t) return;
   if (t.tagName === 'A') e.preventDefault();
   if (t.matches('nav#tabs button')) return go(t.dataset.tab);
@@ -1494,7 +1598,20 @@ document.addEventListener('click', e => {
     if (!confirm(`“${r.name}” düzenli gelirden çıkarılsın mı?\n\nDaha önce eklenmiş gelirler silinmez.`)) return;
     db.recInc.splice(+t.dataset.delrec, 1); save(); render(); return toast('Çıkarıldı.');
   }
-  if (t.dataset.unirule){ delete db.incRules[t.dataset.unirule]; save(); render(); return toast('Unutuldu.'); }
+  if (t.dataset.lrdel){
+    const r = db.lrules.find(x => x.id === t.dataset.lrdel); if (!r) return;
+    db.lrules = db.lrules.filter(x => x !== r); const n = recategorizeAll(); save(); render();
+    return toast(`Silindi: “${r.pat}”.${n ? ` ${n} kayıt otomatik tahmine döndü.` : ''}`);
+  }
+  if (t.dataset.lredit){
+    const r = db.lrules.find(x => x.id === t.dataset.lredit); if (!r) return;
+    const v = prompt('Açıklamasında hangi ifade geçenler? (ör. CASUAL DINING)', r.pat); if (v == null) return;
+    const pat = norm(v); if (pat.length < 2) return toast('En az 2 harf yazın.', 'warn');
+    r.pat = pat; const n = recategorizeAll(); save(); render();
+    return toast(`Güncellendi: “${pat}”.${n ? ` ${n} kayıt yeniden hesaplandı.` : ''}`);
+  }
+  if (t.id === 'lmYes') return closeLearn(true);
+  if (t.id === 'lmNo' || t.id === 'learnModal') return closeLearn(false);
   if (t.id === 'addPay') return addMethod($('#newPay').value);
   if (t.dataset.renpay != null){
     const i = +t.dataset.renpay, old = db.methods[i];
@@ -1525,7 +1642,6 @@ document.addEventListener('click', e => {
     return;
   }
   if (t.dataset.notsub){ db.subs[t.dataset.notsub] = Object.assign(db.subs[t.dataset.notsub] || {}, { notSub: true }); save(); render(); return toast('Listeden çıkarıldı.'); }
-  if (t.dataset.unrule){ delete db.rules[t.dataset.unrule]; save(); render(); return toast('Unutuldu.'); }
   if (t.id === 'saveBudget'){
     const v = parseAmount($('#budgetIn').value);
     if (v == null || v < 0) return toast('Geçerli bir tutar yazın.', 'warn');
@@ -1541,6 +1657,10 @@ document.addEventListener('click', e => {
   if (act === 'sample') return sampleData();
   if (act === 'unsample'){ db.txns = db.txns.filter(x => x.src !== 'ornek'); db.incomes = db.incomes.filter(x => x.src !== 'ornek'); save(); render(); return toast('Örnek veriler silindi.'); }
   if (act === 'backup') return backup();
+  if (act === 'lrclear'){
+    if (!confirm('Öğrenilen tüm kurallar silinsin mi? Elle düzelttiğiniz kayıtlar değişmez, diğerleri otomatik tahmine döner.')) return;
+    db.lrules = []; const n = recategorizeAll(); save(); render(); return toast(`Tümü silindi.${n ? ` ${n} kayıt otomatik tahmine döndü.` : ''}`);
+  }
   if (act === 'update') return checkUpdate();
   if (act === 'restore') return $('#restoreFile').click();
   if (act === 'reset'){
@@ -1553,6 +1673,8 @@ document.addEventListener('change', e => {
   const t = e.target;
   if (t.id === 'monthSel'){ ui.month = t.value; return render(); }
   if (t.dataset.cat) return setCat(t.dataset.cat, t.value);
+  if (t.dataset.lrcat){ const r = db.lrules.find(x => x.id === t.dataset.lrcat); if (r){ r.cat = t.value; const n = recategorizeAll(); save(); render(); toast(`Güncellendi.${n ? ` ${n} kayıt yeniden hesaplandı.` : ''}`); } return; }
+  if (t.id === 'learnMode'){ db.learnMode = t.value; save(); return toast(t.value === 'off' ? 'Bundan sonra sadece değiştirdiğiniz kayıt değişir.' : 'Bundan sonra her seferinde sorulacak.'); }
   if (t.dataset.itype) return setIncType(t.dataset.itype, t.value);
   if (t.id === 'iType') return updateIncGuess();
   if (t.id === 'aKind'){ ui.assetKind = t.value; const keep = { q: $('#aQty').value, p: $('#aPlace').value, n: $('#aNote').value, d: $('#aDate').value }; const ed = ui.assetEdit ? db.assets.find(a => a.id === ui.assetEdit) : null; renderVarlikKeep(keep, t.value); return; }
@@ -1577,10 +1699,11 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('input', e => {
   if (e.target.id === 'fDesc') updateGuess();
+  if (e.target.id === 'lmPat') updateLearnCount();
   if (e.target.id === 'iDesc') updateIncGuess();
   if (e.target.id === 'search'){ ui.search = e.target.value; const pos = e.target.selectionStart; renderHarcamalar(); const s = $('#search'); s.focus(); s.setSelectionRange(pos, pos); }
 });
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'newPay'){ e.preventDefault(); addMethod(e.target.value); } });
+document.addEventListener('keydown', e => { if (ui.learn && e.key === 'Escape') return closeLearn(false); if (ui.learn && e.key === 'Enter' && e.target.id === 'lmPat'){ e.preventDefault(); if (!$('#lmYes').disabled) closeLearn(true); return; } if (e.key === 'Enter' && e.target.id === 'newPay'){ e.preventDefault(); addMethod(e.target.value); } });
 function addMethod(name){
   const n = String(name || '').trim().slice(0, 40);
   if (!n){ toast('Önce bir isim yazın.', 'warn'); return null; }
