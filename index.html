@@ -137,6 +137,7 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--acc);outli
 .imprec b{word-break:break-word}
 .amtbtn{border:0;background:none;padding:0;font:inherit;color:inherit;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
 .cards3{grid-template-columns:repeat(3,1fr)}
+.form.aform{grid-template-columns:1fr 1fr 1fr}
 .recform{display:grid;grid-template-columns:1fr 110px 140px 170px auto;gap:10px;align-items:end;margin-top:12px}
 @media (max-width:760px){
   body{font-size:15px;padding-bottom:calc(70px + env(safe-area-inset-bottom))}
@@ -147,7 +148,7 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--acc);outli
   #reportBtn{padding:8px 10px}
   #reportBtn .t{display:none}
   nav#tabs{position:fixed;top:auto;bottom:0;left:0;right:0;border-top:1px solid var(--line);border-bottom:0;padding:4px 4px calc(4px + env(safe-area-inset-bottom));justify-content:space-around;box-shadow:0 -2px 12px rgba(0,0,0,.05)}
-  nav#tabs button{flex-direction:column;gap:0;font-size:11px;padding:5px 2px;flex:1;position:relative}
+  nav#tabs button{flex-direction:column;gap:0;font-size:10.5px;padding:5px 1px;flex:1;position:relative;min-width:0;letter-spacing:-.2px}
   nav#tabs button span.i{font-size:20px}
   nav#tabs .badge{position:absolute;top:0;right:18%}
   main{padding:12px}
@@ -173,6 +174,8 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--acc);outli
   .cards3{grid-template-columns:1fr 1fr}
   .cards3 .card:last-child{grid-column:1/-1}
   .recform{grid-template-columns:1fr 1fr}
+  .form.aform{grid-template-columns:1fr}
+  .imprec .row2 .btn{padding:6px 9px}
   .seg{margin:8px 0 0;display:flex;width:fit-content}
 }
 @media (max-width:380px){.cards{grid-template-columns:1fr}}
@@ -195,6 +198,7 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--acc);outli
   <button data-tab="harcamalar"><span class="i">🧾</span>Harcamalar</button>
   <button data-tab="yukle"><span class="i">📥</span>Ekstre</button>
   <button data-tab="abonelik"><span class="i">🔁</span>Abonelik<span class="badge" id="subBadge" hidden></span></button>
+  <button data-tab="varlik"><span class="i">🪙</span>Varlık</button>
   <button data-tab="ayarlar"><span class="i">⚙️</span>Ayarlar</button>
 </nav>
 <main>
@@ -202,6 +206,7 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--acc);outli
   <section id="harcamalar" class="tab"></section>
   <section id="yukle" class="tab"></section>
   <section id="abonelik" class="tab"></section>
+  <section id="varlik" class="tab"></section>
   <section id="ayarlar" class="tab"></section>
 </main>
 <div id="toast" role="status" aria-live="polite"></div>
@@ -245,11 +250,12 @@ const CATS = [
   ['Market','🛒','#43a047'], ['Yemek & Kafe','🍽️','#ef6c00'], ['Ulaşım','🚗','#1e88e5'],
   ['Faturalar','💡','#f9a825'], ['Abonelik','🔁','#8e24aa'], ['Alışveriş','🛍️','#d81b60'],
   ['Sağlık','💊','#00897b'], ['Eğlence','🎬','#5e35b1'], ['Kira & Konut','🏠','#6d4c41'],
-  ['Eğitim','📚','#3949ab'], ['Nakit & Transfer','💸','#607d8b'], ['Diğer','📦','#9e9e9e']
+  ['Eğitim','📚','#3949ab'], ['Nakit & Transfer','💸','#607d8b'], ['Birikim & Yatırım','🪙','#b8860b'], ['Diğer','📦','#9e9e9e']
 ];
 const CAT_NAMES = CATS.map(c => c[0]);
 const catInfo = n => CATS.find(c => c[0] === n) || CATS[CATS.length - 1];
 // Ay içine yayılmayan, genelde bir kez ödenen kategoriler (tahminde günlük hıza katılmaz)
+const SAVE_CAT = 'Birikim & Yatırım';   // bütçeye ve harcama toplamına sayılmaz
 const FIXED = new Set(['Faturalar','Abonelik','Kira & Konut','Eğitim','Nakit & Transfer']);
 
 /* ---------- Otomatik kategori sözlüğü ---------- */
@@ -264,6 +270,7 @@ const KW = {
   'Eğlence':['SINEMA','CINEMAXIMUM','CINEVERSE','PARIBU CINE','BILETIX','PASSO','BILETINIAL','STEAM','EPIC GAMES','KONSER','MUZE','TIYATRO','BOWLING','LUNAPARK','AKVARYUM'],
   'Kira & Konut':['KIRA','AIDAT','SITE YONETIM','APT YONETIM','APARTMAN','EMLAK','DASK','KONUT'],
   'Eğitim':['KITAP','D&R','IDEFIX','KIRTASIYE','UDEMY','COURSERA','OKUL','KURS','UNIVERSITE','KOLEJ','DERSHANE','EGITIM'],
+  'Birikim & Yatırım':[' ALTIN ','ALTIN ALIM','ALTIN HESAB','KIYMETLI MADEN','KUYUMCU','KUYUMCULUK','DOVIZ ALIM','DOVIZ ALIS','FON ALIM','HISSE ALIM','BIREYSEL EMEKLILIK','BES KATKI','YATIRIM HESAB','BIRIKIM HESAB'],
   'Nakit & Transfer':['ATM','NAKIT','HAVALE','EFT','FAST','PARA CEKME','PARA TRANSFERI','VIRMAN','PAPARA','ININAL']
 };
 const KW_LIST = Object.entries(KW).flatMap(([c, arr]) => arr.map(k => [k, c])).sort((a, b) => b[0].length - a[0].length);
@@ -355,7 +362,7 @@ function parseAmount(v){
 
 /* ---------- Veri deposu ---------- */
 let storageOK = true;
-function defaults(){ return { v: 1, budget: 0, limits: {}, txns: [], rules: {}, subs: {}, methods: ['Nakit', 'Kredi kartı', 'Banka kartı'], lastPay: '', lastImportPay: '', incomes: [], recInc: [], recDone: {}, incRules: {}, imports: [] }; }
+function defaults(){ return { v: 1, budget: 0, limits: {}, txns: [], rules: {}, subs: {}, methods: ['Nakit', 'Kredi kartı', 'Banka kartı'], lastPay: '', lastImportPay: '', incomes: [], recInc: [], recDone: {}, incRules: {}, imports: [], assets: [], prices: {} }; }
 function load(){
   try {
     localStorage.setItem(KEY + '.test', '1'); localStorage.removeItem(KEY + '.test');
@@ -394,6 +401,7 @@ function recurring(){
     if (med <= 0) continue;
     const cats = {}; arr.forEach(t => cats[t.cat] = (cats[t.cat] || 0) + 1);
     const cat = Object.entries(cats).sort((a, b) => b[1] - a[1])[0][0];
+    if (cat === SAVE_CAT) continue;
     // faturalar/kira her ay biraz değişebilir; diğerlerinde tutar neredeyse aynı olmalı
     const tol = FIXED.has(cat) && cat !== 'Nakit & Transfer' ? 0.35 : 0.06;
     const similar = amts.filter(a => Math.abs(a - med) <= med * tol).length / amts.length;
@@ -469,9 +477,11 @@ function incStats(m){
 function stats(m){
   const tx = db.txns.filter(t => t.date.startsWith(m));
   const r2 = n => Math.round(n * 100) / 100;
-  const spent = r2(sum(tx));
+  const spentTx = tx.filter(t => t.cat !== SAVE_CAT);     // birikim/yatırım harcama sayılmaz
+  const savedTx = tx.filter(t => t.cat === SAVE_CAT);
+  const spent = r2(sum(spentTx)), saved = r2(sum(savedTx)), txTotal = r2(sum(tx));
   const byCat = {};
-  tx.forEach(t => byCat[t.cat] = r2((byCat[t.cat] || 0) + t.amount));
+  spentTx.forEach(t => byCat[t.cat] = r2((byCat[t.cat] || 0) + t.amount));
   const today = todayStr(), cm = today.slice(0, 7);
   const dim = daysInMonth(m);
   const isCurrent = m === cm, isPast = m < cm;
@@ -479,7 +489,7 @@ function stats(m){
   const rec = recurring().filter(r => r.active);
   const recKeys = new Set(rec.map(r => r.key));
   let fixed = 0, variable = 0;
-  tx.forEach(t => (FIXED.has(t.cat) || recKeys.has(t.mkey)) ? fixed += t.amount : variable += t.amount);
+  spentTx.forEach(t => (FIXED.has(t.cat) || recKeys.has(t.mkey)) ? fixed += t.amount : variable += t.amount);
   let forecast = spent, pending = 0, pendingList = [];
   if (isCurrent){
     const paid = new Set(tx.map(t => t.mkey));
@@ -487,11 +497,11 @@ function stats(m){
     pending = pendingList.reduce((s, r) => s + r.amount, 0);
     forecast = spent + (elapsed ? variable / elapsed * (dim - elapsed) : 0) + pending;
   }
-  return { tx, spent, byCat, dim, elapsed, isCurrent, isPast, forecast, pending, pendingList, fixed, variable };
+  return { tx, spentTx, savedTx, saved, txTotal, spent, byCat, dim, elapsed, isCurrent, isPast, forecast, pending, pendingList, fixed, variable };
 }
 
 /* ---------- Arayüz durumu ---------- */
-const ui = { tab: 'ozet', month: todayStr().slice(0, 7), search: '', catF: '', payF: '', imp: null, addKind: 'gider' };
+const ui = { assetEdit: null, tab: 'ozet', month: todayStr().slice(0, 7), search: '', catF: '', payF: '', imp: null, addKind: 'gider' };
 const payIcon = m => !m ? '❔' : /nakit/i.test(m) ? '💵' : '💳';
 const payName = m => m || 'Belirtilmemiş';
 const payOptions = sel => `<option value="" ${!sel ? 'selected' : ''}>— belirtilmedi —</option>` + db.methods.map(m => `<option ${m === sel ? 'selected' : ''}>${esc(m)}</option>`).join('');
@@ -522,7 +532,7 @@ function renderHeader(){
 }
 function render(){
   renderHeader();
-  ({ ozet: renderOzet, harcamalar: renderHarcamalar, yukle: renderYukle, abonelik: renderAbonelik, ayarlar: renderAyarlar })[ui.tab]();
+  ({ ozet: renderOzet, harcamalar: renderHarcamalar, yukle: renderYukle, abonelik: renderAbonelik, varlik: renderVarlik, ayarlar: renderAyarlar })[ui.tab]();
 }
 function go(tab){ ui.tab = tab; render(); window.scrollTo(0, 0); }
 
@@ -568,7 +578,7 @@ function renderOzet(){
   const card = (lbl, val, sub, cls) => `<div class="card kpi ${cls || ''}"><div class="lbl">${lbl}</div><div class="val">${val}</div><div class="sub">${sub || ''}</div></div>`;
   let h = `<div class="cards">
     ${card('Aylık bütçe', fmt0(B), `<a href="#" data-go="ayarlar" class="muted">değiştir</a>`)}
-    ${card('Harcanan', fmt0(s.spent), `Bütçe kullanımı %${pct.toFixed(0)} · ${s.tx.length} harcama`, pct >= 100 ? 'bad' : pct >= 80 ? 'warn' : '')}
+    ${card('Harcanan', fmt0(s.spent), `Bütçe kullanımı %${pct.toFixed(0)} · ${s.spentTx.length} harcama`, pct >= 100 ? 'bad' : pct >= 80 ? 'warn' : '')}
     ${card('Kalan', fmt0(kalan), kalan < 0 ? 'Bütçe aşıldı!' : s.isCurrent ? `Günde ~${fmt0(kalan / daysLeft)} harcayabilirsiniz` : '', kalan < 0 ? 'bad' : 'good')}
     ${card('Ay sonu tahmini', fcVal, fcSub, fcCls)}
   </div>`;
@@ -584,13 +594,13 @@ function renderOzet(){
   const IS = incStats(ui.month);
   if (db.incomes.length || db.recInc.length){
     const net = Math.round((IS.total - s.spent) * 100) / 100;
-    const endNet = s.isCurrent ? IS.total + IS.pending - s.forecast : net;
+    const endNet = (s.isCurrent ? IS.total + IS.pending - s.forecast : net) - s.saved;
     const sign = v => (v > 0 ? '+' : '') + fmt0(v);
     const pend = IS.pendingList.map(r => `${esc(r.name)} ${fmt0(r.amount)} (${Math.min(r.day, s.dim)} ${AYLAR[+ui.month.slice(5, 7) - 1]})`).join(', ');
     h += `<h2>Gelir – gider</h2><div class="cards cards3">
       ${card('Gelen', fmt0(IS.total), pend ? `Beklenen: ${pend}` : `${IS.list.length} gelir`, 'good')}
-      ${card('Net (gelen − giden)', sign(net), net >= 0 ? 'Bu ay şu ana kadar artıdasınız' : 'Bu ay şu ana kadar eksidesiniz', net >= 0 ? 'good' : 'bad')}
-      ${card(s.isCurrent ? 'Ay sonunda elde kalacak' : 'Ay sonunda kalan', s.isCurrent || s.isPast ? sign(endNet) : '—', s.isCurrent ? 'Beklenen gelir ve harcama tahmini dahil' : s.isPast ? 'Gerçekleşen' : '', endNet >= 0 ? 'good' : 'bad')}
+      ${card('Net (gelen − giden)', sign(net), (net >= 0 ? 'Bu ay şu ana kadar artıdasınız' : 'Bu ay şu ana kadar eksidesiniz') + (s.saved ? ` · birikime ayrılan ${fmt0(s.saved)} hariç` : ''), net >= 0 ? 'good' : 'bad')}
+      ${card(s.isCurrent ? 'Ay sonunda elde kalacak' : 'Ay sonunda kalan', s.isCurrent || s.isPast ? sign(endNet) : '—', s.isCurrent ? (s.saved ? 'Birikime ayrılan düşüldü; beklenen gelir ve harcama tahmini dahil' : 'Beklenen gelir ve harcama tahmini dahil') : s.isPast ? 'Gerçekleşen' : '', endNet >= 0 ? 'good' : 'bad')}
     </div>`;
   } else {
     h += `<div class="alert info">💰<div>Gelirlerinizi de takip edin: <a href="#" data-go="ayarlar">maaşınızı düzenli gelir olarak tanımlayın</a> ya da Harcamalar sekmesinden gelir ekleyin.</div></div>`;
@@ -616,11 +626,16 @@ function renderOzet(){
     h += `<div class="catrow"><div class="catname">${catLabel(x.c)}</div><div class="bar"><i style="width:${w}%;background:${col}"></i></div><div class="catamt">${fmt(x.sp)}<small>${sub}</small></div></div>`;
   }
   h += `</div>`;
+  // birikim ve varlık özeti
+  const AT = assetTotals();
+  if (AT.n || s.saved){
+    h += `<div class="alert good" style="margin-top:12px">🪙<div>${AT.n ? `Toplam varlığınız: <b>${fmt0(AT.total)}</b>${AT.missing ? ` (${AT.missing} varlığın fiyatı girilmedi)` : ''} · fiziksel ${fmt0(AT.fiz)}, sanal ${fmt0(AT.san)}. ` : ''}${s.saved ? `Bu ay birikime ayrılan: <b>${fmt0(s.saved)}</b> (bütçeye sayılmadı). ` : ''}<a href="#" data-go="varlik">Varlıklarım →</a>${AT.stale ? '<br>⏰ Fiyatlar 7 günden eski, güncellemeyi unutmayın.' : ''}</div></div>`;
+  }
   const byPay = {}, payCnt = {};
   s.tx.forEach(t => { const k = t.pay || ''; byPay[k] = (byPay[k] || 0) + t.amount; payCnt[k] = (payCnt[k] || 0) + 1; });
   const pays = Object.entries(byPay).sort((a, b) => b[1] - a[1]);
   if (pays.length){
-    h += `<h2>Ödeme yöntemine göre</h2><div class="panel">` + pays.map(([k, v]) => `<div class="catrow"><div class="catname">${payIcon(k)} ${esc(payName(k))}</div><div class="bar"><i style="width:${s.spent ? v / s.spent * 100 : 0}%;background:${k ? 'var(--acc)' : '#b0bab6'}"></i></div><div class="catamt">${fmt(v)}<small>${payCnt[k]} harcama · pay %${(s.spent ? v / s.spent * 100 : 0).toFixed(0)}</small></div></div>`).join('')
+    h += `<h2>Ödeme yöntemine göre</h2><div class="panel">` + pays.map(([k, v]) => `<div class="catrow"><div class="catname">${payIcon(k)} ${esc(payName(k))}</div><div class="bar"><i style="width:${s.txTotal ? v / s.txTotal * 100 : 0}%;background:${k ? 'var(--acc)' : '#b0bab6'}"></i></div><div class="catamt">${fmt(v)}<small>${payCnt[k]} işlem · pay %${(s.txTotal ? v / s.txTotal * 100 : 0).toFixed(0)}</small></div></div>`).join('')
       + (byPay[''] ? `<p class="hint">“Belirtilmemiş” harcamalara Harcamalar sekmesinden kart ya da nakit seçebilirsiniz.</p>` : '') + `</div>`;
   }
   const last = s.tx.map((t, i) => [t, i]).sort((a, b) => a[0].date < b[0].date ? 1 : a[0].date > b[0].date ? -1 : b[1] - a[1]).slice(0, 6).map(x => x[0]);
@@ -1102,6 +1117,119 @@ function subCard(r){
   </div>`;
 }
 
+/* ---------- VARLIKLAR ---------- */
+const ASSET_KINDS = [
+  { k: 'gram', n: 'Gram altın (24 ayar)', u: 'gram', g: 'Altın' },
+  { k: 'ceyrek', n: 'Çeyrek altın', u: 'adet', g: 'Altın' },
+  { k: 'yarim', n: 'Yarım altın', u: 'adet', g: 'Altın' },
+  { k: 'tam', n: 'Tam altın', u: 'adet', g: 'Altın' },
+  { k: 'cumhuriyet', n: 'Cumhuriyet altını', u: 'adet', g: 'Altın' },
+  { k: 'ayar22', n: '22 ayar altın (bilezik vb.)', u: 'gram', g: 'Altın' },
+  { k: 'usd', n: 'Dolar', u: '$', g: 'Döviz' },
+  { k: 'eur', n: 'Euro', u: '€', g: 'Döviz' },
+  { k: 'tl', n: 'TL birikim (vadeli hesap vb.)', u: '₺', g: 'TL', fixed: true },
+  { k: 'diger', n: 'Diğer (fon, hisse…)', u: '₺', g: 'Diğer', fixed: true }
+];
+const kindOf = k => ASSET_KINDS.find(x => x.k === k) || ASSET_KINDS[ASSET_KINDS.length - 1];
+const GROUP_ICON = { 'Altın': '🪙', 'Döviz': '💵', 'TL': '🏦', 'Diğer': '📈' };
+const r2 = n => Math.round(n * 100) / 100;
+function assetTotals(){
+  const today = todayStr();
+  let total = 0, fiz = 0, san = 0, missing = 0, stale = false, priceDate = '';
+  const byGroup = {};
+  const rows = db.assets.map(a => {
+    const k = kindOf(a.kind);
+    let price = null, value = null, cost = null, gain = null;
+    if (k.fixed){ value = a.qty; cost = a.cost ?? null; }
+    else {
+      const pr = db.prices[a.kind];
+      if (pr && pr.p > 0){ price = pr.p; value = r2(a.qty * pr.p); if (!priceDate || pr.at < priceDate) priceDate = pr.at; if (dayDiff(pr.at, today) > 7) stale = true; }
+      else missing++;
+      if (a.unitCost > 0) cost = r2(a.qty * a.unitCost);
+    }
+    if (value != null && cost != null) gain = r2(value - cost);
+    if (value != null){ total += value; a.place === 'fiziksel' ? fiz += value : san += value; byGroup[k.g] = (byGroup[k.g] || 0) + value; }
+    return { ...a, k, price, value, cost, gain };
+  });
+  const withCost = rows.filter(x => x.gain != null);
+  const gainSum = withCost.reduce((s, x) => s + x.gain, 0), costSum = withCost.reduce((s, x) => s + x.cost, 0);
+  return { n: rows.length, rows, total: r2(total), fiz: r2(fiz), san: r2(san), missing, stale, priceDate, byGroup, gainSum: r2(gainSum), costSum: r2(costSum) };
+}
+function renderVarlik(){
+  const el = $('#varlik');
+  const AT = assetTotals();
+  const ed = ui.assetEdit ? db.assets.find(a => a.id === ui.assetEdit) : null;
+  const usedKinds = [...new Set(db.assets.map(a => a.kind))].filter(k => !kindOf(k).fixed);
+  const card = (lbl, val, sub, cls) => `<div class="card kpi ${cls || ''}"><div class="lbl">${lbl}</div><div class="val">${val}</div><div class="sub">${sub || ''}</div></div>`;
+  let h = `<h2>Varlıklarım</h2>`;
+  if (AT.n){
+    const gp = AT.costSum ? AT.gainSum / AT.costSum * 100 : 0;
+    h += `<div class="cards cards3">
+      ${card('Toplam varlık', fmt0(AT.total), AT.costSum ? `Alıştan beri ${AT.gainSum >= 0 ? '+' : ''}${fmt0(AT.gainSum)} (${gp >= 0 ? '+' : ''}%${gp.toFixed(1).replace('.', ',')})` : `${AT.n} kalem`, AT.gainSum < 0 ? 'bad' : 'good')}
+      ${card('🏠 Fiziksel', fmt0(AT.fiz), 'Evde, kasada…')}
+      ${card('📱 Sanal', fmt0(AT.san), 'Banka, uygulama…')}
+    </div>`;
+    if (AT.missing) h += `<div class="alert warn">⚠️<div>${AT.missing} varlığın değeri hesaplanamadı. Aşağıdaki <b>Güncel fiyatlar</b> kutusuna fiyatını girin.</div></div>`;
+    else if (AT.stale) h += `<div class="alert warn">⏰<div>Fiyatlar 7 günden eski (${trDate(AT.priceDate)}). Değerin doğru görünmesi için güncelleyin.</div></div>`;
+  }
+  if (usedKinds.length){
+    h += `<h2>Güncel fiyatlar</h2><div class="panel">
+      <p class="hint" style="margin-top:0">Bankanızın uygulamasındaki <b>alış</b> fiyatını yazın, yani elinizdekini bugün satsanız size ödenecek fiyatı. Haftada bir güncellemeniz yeterli.</p>
+      <div class="limits">${usedKinds.map(k => { const pr = db.prices[k]; return `<label><span>${esc(kindOf(k).n)} <small class="muted" style="display:block">1 ${esc(kindOf(k).u)} fiyatı${pr ? ' · ' + trDate(pr.at) : ''}</small></span><input data-price="${k}" inputmode="decimal" placeholder="₺ fiyat" value="${pr ? String(pr.p).replace('.', ',') : ''}"></label>`; }).join('')}</div>
+      <div class="toolbar"><button class="btn" id="savePrices">Fiyatları kaydet</button></div>
+    </div>`;
+  }
+  if (AT.n){
+    h += `<h2>Dağılım</h2><div class="panel">` + Object.entries(AT.byGroup).sort((a, b) => b[1] - a[1]).map(([g, v]) =>
+      `<div class="catrow"><div class="catname">${GROUP_ICON[g]} ${g}</div><div class="bar"><i style="width:${AT.total ? v / AT.total * 100 : 0}%;background:${g === 'Altın' ? '#b8860b' : 'var(--acc)'}"></i></div><div class="catamt">${fmt0(v)}<small>pay %${(AT.total ? v / AT.total * 100 : 0).toFixed(0)}</small></div></div>`).join('') + `</div>`;
+    h += `<h2>Liste</h2><div class="list">${AT.rows.map(a => `<div class="imprec">
+      <div><b>${GROUP_ICON[a.k.g]} ${esc(a.k.n)}</b>
+        <small>${a.k.fixed ? '' : `${String(a.qty).replace('.', ',')} ${esc(a.k.u)} · `}${a.place === 'fiziksel' ? '🏠 Fiziksel' : '📱 Sanal'}${a.note ? ' · ' + esc(a.note) : ''}${a.buyDate ? ' · alış ' + trDate(a.buyDate) : ''}</small>
+        <small>${a.value != null ? `<b style="color:var(--ink)">${fmt(a.value)}</b>` : '<span style="color:var(--warn)">fiyat girilmedi</span>'}${a.gain != null ? ` · <span style="color:${a.gain >= 0 ? 'var(--good)' : 'var(--bad)'}">${a.gain >= 0 ? '+' : ''}${fmt(a.gain)}</span>` : ''}</small></div>
+      <span class="row2" style="flex-wrap:nowrap"><button class="btn ghost small" data-aedit="${a.id}" aria-label="Düzenle">✎</button><button class="btn danger small" data-adel="${a.id}" aria-label="Sil">×</button></span>
+    </div>`).join('')}</div>`;
+  }
+  const kSel = ed ? ed.kind : (ui.assetKind || 'gram'), kk = kindOf(kSel);
+  h += `<h2>${ed ? 'Varlığı düzenle' : 'Varlık ekle'}</h2>
+    <form class="panel form aform" id="assetForm" autocomplete="off">
+      <label class="f">Ne?<select id="aKind">${ASSET_KINDS.map(x => `<option value="${x.k}" ${x.k === kSel ? 'selected' : ''}>${esc(x.n)}</option>`).join('')}</select></label>
+      <label class="f">${kk.fixed ? 'Bugünkü değeri (₺)' : `Miktar (${esc(kk.u)})`}<input id="aQty" required inputmode="decimal" placeholder="${kk.fixed ? '0,00' : kk.u === 'adet' ? 'ör. 3' : 'ör. 12,5'}" value="${ed ? String(ed.qty).replace('.', ',') : ''}"></label>
+      <label class="f">Nerede?<select id="aPlace"><option value="fiziksel" ${!ed || ed.place === 'fiziksel' ? 'selected' : ''}>🏠 Fiziksel (evde, kasada)</option><option value="sanal" ${ed && ed.place === 'sanal' ? 'selected' : ''}>📱 Sanal (banka, uygulama)</option></select></label>
+      <label class="f">Not (isteğe bağlı)<input id="aNote" maxlength="50" placeholder="ör. Ziraat altın hesabı" value="${ed ? esc(ed.note || '') : ''}"></label>
+      <label class="f">${kk.fixed ? 'Yatırdığınız tutar (₺, isteğe bağlı)' : 'Birim alış fiyatı (₺, isteğe bağlı)'}<input id="aCost" inputmode="decimal" placeholder="kâr/zarar için" value="${ed ? String((kk.fixed ? ed.cost : ed.unitCost) ?? '').replace('.', ',') : ''}"></label>
+      <label class="f">Alış tarihi (isteğe bağlı)<input id="aDate" type="date" value="${ed ? ed.buyDate || '' : ''}"></label>
+      <div class="row2" style="grid-column:1/-1"><button class="btn" type="submit">${ed ? '💾 Kaydet' : '➕ Ekle'}</button>${ed ? '<button class="btn ghost" type="button" id="aCancel">Vazgeç</button>' : ''}</div>
+    </form>
+    <p class="hint">💡 Altın ya da döviz aldığınızda, Harcamalar'da o alımın kategorisini <b>🪙 Birikim & Yatırım</b> yapın; bütçenize sayılmaz. Aldığınız varlığı da buraya ekleyin.</p>`;
+  el.innerHTML = h;
+}
+// tür değişince form etiketlerini yenile, yazılanları koru
+function renderVarlikKeep(keep, kind){
+  const ed = ui.assetEdit ? db.assets.find(a => a.id === ui.assetEdit) : null;
+  const realKind = ed ? ed.kind : null;
+  if (ed) ed.kind = kind;
+  renderVarlik();
+  if (ed) ed.kind = realKind;
+  $('#aKind').value = kind; $('#aQty').value = keep.q; $('#aPlace').value = keep.p; $('#aNote').value = keep.n; $('#aDate').value = keep.d;
+}
+function saveAsset(e){
+  e.preventDefault();
+  const kind = $('#aKind').value, k = kindOf(kind);
+  const qty = parseAmount($('#aQty').value);
+  if (!(qty > 0)) return toast(k.fixed ? 'Bugünkü değeri yazın, ör. 25000' : 'Miktarı yazın, ör. 12,5', 'warn');
+  const c = $('#aCost').value.trim() ? parseAmount($('#aCost').value) : null;
+  if ($('#aCost').value.trim() && !(c > 0)) return toast('Alış fiyatını sadece sayı olarak yazın.', 'warn');
+  const a = ui.assetEdit ? db.assets.find(x => x.id === ui.assetEdit) : { id: uid() };
+  Object.assign(a, { kind, qty: r2(qty), place: $('#aPlace').value, note: $('#aNote').value.trim(), buyDate: $('#aDate').value || '' });
+  delete a.cost; delete a.unitCost;
+  if (c > 0){ if (k.fixed) a.cost = r2(c); else a.unitCost = r2(c); }
+  if (!ui.assetEdit) db.assets.push(a);
+  const wasEdit = !!ui.assetEdit; ui.assetEdit = null; ui.assetKind = kind;
+  save(); render();
+  toast(wasEdit ? 'Kaydedildi.' : (!k.fixed && !(db.prices[kind] && db.prices[kind].p > 0) ? `Eklendi. Değerini görmek için “${k.n}” fiyatını girin.` : 'Eklendi.'));
+  if (!wasEdit && !k.fixed && !(db.prices[kind] && db.prices[kind].p > 0)){ const i = document.querySelector(`[data-price="${kind}"]`); if (i){ i.scrollIntoView({ block: 'center' }); i.focus(); } }
+}
+
 /* ---------- AYARLAR ---------- */
 function renderAyarlar(){
   const el = $('#ayarlar');
@@ -1118,7 +1246,7 @@ function renderAyarlar(){
     <h2>Kategori limitleri</h2>
     <div class="panel">
       <p class="hint" style="margin-top:0">Bir kategori için aylık limit girin. Limitin %80'ine gelince uyarı verilir. Limit istemediğiniz kategoriyi boş bırakın.</p>
-      <div class="limits">${CAT_NAMES.map(c => `<label>${catLabel(c)}<input data-limit="${esc(c)}" inputmode="decimal" placeholder="limit yok" value="${db.limits[c] ? String(db.limits[c]).replace('.', ',') : ''}"></label>`).join('')}</div>
+      <div class="limits">${CAT_NAMES.filter(c => c !== SAVE_CAT).map(c => `<label>${catLabel(c)}<input data-limit="${esc(c)}" inputmode="decimal" placeholder="limit yok" value="${db.limits[c] ? String(db.limits[c]).replace('.', ',') : ''}"></label>`).join('')}</div>
       <div class="toolbar"><button class="btn" id="saveLimits">Limitleri kaydet</button></div>
     </div>
     <h2>Düzenli gelirler</h2>
@@ -1158,7 +1286,7 @@ function renderAyarlar(){
       ${nSample ? `<button class="btn ghost" data-act="unsample">🧹 Örnek verileri sil (${nSample})</button>` : `<button class="btn ghost" data-act="sample">🧪 Örnek veri ekle</button>`}
       <button class="btn danger" data-act="reset">🗑️ Tüm verileri sil</button>
     </div>
-    <p class="hint">🔒 Bu uygulama verilerinizi hiçbir yere göndermez. Tüm hesaplamalar bu cihazda yapılır, veriler bu cihazda saklanır. · Sürüm 5</p>`;
+    <p class="hint">🔒 Bu uygulama verilerinizi hiçbir yere göndermez. Tüm hesaplamalar bu cihazda yapılır, veriler bu cihazda saklanır. · Sürüm 6</p>`;
 }
 
 /* ---------- EXCEL RAPORU ---------- */
@@ -1177,19 +1305,21 @@ function exportExcel(){
     [s.isCurrent ? 'Ay sonu tahmini' : 'Ay sonu (gerçekleşen)', s.isCurrent ? Math.round(s.forecast * 100) / 100 : s.spent],
     ['Harcama sayısı', tx.length], ['Günlük ortalama', s.elapsed ? s.spent / s.elapsed : 0],
     ['Gelen', IS.total], ['Net (gelen − giden)', Math.round((IS.total - s.spent) * 100) / 100],
-    ['Beklenen gelir (bu ay)', IS.pending], [],
+    ['Beklenen gelir (bu ay)', IS.pending],
+    ['Birikime ayrılan (bütçe dışı)', s.saved], ['Toplam varlık (güncel fiyatla)', Math.round(assetTotals().total * 100) / 100], [],
     ['Rapor tarihi', trDate(todayStr())]
   ];
   const w1 = XLSX.utils.aoa_to_sheet(ozet);
-  ['B3', 'B4', 'B5', 'B7', 'B9', 'B10', 'B11', 'B12'].forEach(r => setFmt(w1, r, money)); setFmt(w1, 'B6', pct);
+  ['B3', 'B4', 'B5', 'B7', 'B9', 'B10', 'B11', 'B12', 'B13', 'B14'].forEach(r => setFmt(w1, r, money)); setFmt(w1, 'B6', pct);
   w1['!cols'] = [{ wch: 24 }, { wch: 20 }];
   XLSX.utils.book_append_sheet(wb, w1, 'Özet');
 
   const catRows = CAT_NAMES.map(c => ({ c, sp: s.byCat[c] || 0, lim: +db.limits[c] || 0 })).filter(x => x.sp || x.lim).sort((a, b) => b.sp - a.sp);
   const w2 = XLSX.utils.aoa_to_sheet([['Kategori', 'Tutar', 'Toplamdaki payı', 'Limit', 'Limit kullanımı', 'Durum'],
     ...catRows.map(x => [x.c, x.sp, s.spent ? x.sp / s.spent : 0, x.lim || '', x.lim ? x.sp / x.lim : '', x.lim ? (x.sp >= x.lim ? 'Limit aşıldı' : x.sp >= x.lim * .8 ? '%80 üstü' : 'Normal') : '']),
-    ['TOPLAM', s.spent, s.spent ? 1 : 0, '', '', '']]);
-  for (let i = 2; i <= catRows.length + 2; i++){ setFmt(w2, 'B' + i, money); setFmt(w2, 'C' + i, pct); setFmt(w2, 'D' + i, money); setFmt(w2, 'E' + i, pct); }
+    ['TOPLAM', s.spent, s.spent ? 1 : 0, '', '', ''],
+    ...(s.saved ? [[], ['Birikim & Yatırım (bütçeye dahil değil)', s.saved, '', '', '', '']] : [])]);
+  for (let i = 2; i <= catRows.length + 4; i++){ setFmt(w2, 'B' + i, money); setFmt(w2, 'C' + i, pct); setFmt(w2, 'D' + i, money); setFmt(w2, 'E' + i, pct); }
   w2['!cols'] = [{ wch: 20 }, { wch: 16 }, { wch: 16 }, { wch: 14 }, { wch: 16 }, { wch: 14 }];
   XLSX.utils.book_append_sheet(wb, w2, 'Kategoriler');
 
@@ -1211,8 +1341,8 @@ function exportExcel(){
   const pm = {};
   tx.forEach(t => { const k = payName(t.pay); pm[k] = pm[k] || { n: 0, v: 0 }; pm[k].n++; pm[k].v += t.amount; });
   const pRows = Object.entries(pm).sort((a, b) => b[1].v - a[1].v);
-  const w5 = XLSX.utils.aoa_to_sheet([['Ödeme yöntemi', 'Harcama sayısı', 'Tutar', 'Toplamdaki payı'],
-    ...pRows.map(([k, o]) => [k, o.n, Math.round(o.v * 100) / 100, s.spent ? o.v / s.spent : 0]), ['TOPLAM', tx.length, s.spent, s.spent ? 1 : 0]]);
+  const w5 = XLSX.utils.aoa_to_sheet([['Ödeme yöntemi', 'İşlem sayısı', 'Tutar', 'Toplamdaki payı'],
+    ...pRows.map(([k, o]) => [k, o.n, Math.round(o.v * 100) / 100, s.txTotal ? o.v / s.txTotal : 0]), ['TOPLAM', tx.length, s.txTotal, s.txTotal ? 1 : 0]]);
   for (let i = 2; i <= pRows.length + 2; i++){ setFmt(w5, 'C' + i, money); setFmt(w5, 'D' + i, pct); }
   w5['!cols'] = [{ wch: 24 }, { wch: 16 }, { wch: 16 }, { wch: 16 }];
   XLSX.utils.book_append_sheet(wb, w5, 'Ödeme Yöntemleri');
@@ -1223,6 +1353,17 @@ function exportExcel(){
   for (let i = 2; i <= rec.length + 1; i++){ setFmt(w4, 'B' + i, money); setFmt(w4, 'C' + i, money); }
   w4['!cols'] = [{ wch: 22 }, { wch: 14 }, { wch: 14 }, { wch: 12 }, { wch: 10 }, { wch: 10 }, { wch: 26 }];
   XLSX.utils.book_append_sheet(wb, w4, 'Abonelikler');
+
+  if (db.assets.length){
+    const AT = assetTotals();
+    const rows = AT.rows.map(a => [a.k.n, a.qty, a.k.u, a.place === 'fiziksel' ? 'Fiziksel' : 'Sanal', a.note || '', a.k.fixed ? '' : (a.price ?? ''), a.value ?? '', a.cost ?? '', a.gain ?? '']);
+    const w7 = XLSX.utils.aoa_to_sheet([['Varlık', 'Miktar', 'Birim', 'Nerede', 'Not', 'Birim fiyat', 'Değer (TL)', 'Alış maliyeti', 'Kâr / zarar'], ...rows,
+      [], ['TOPLAM', '', '', '', '', '', AT.total, '', ''], ['Fiziksel', '', '', '', '', '', AT.fiz, '', ''], ['Sanal', '', '', '', '', '', AT.san, '', ''],
+      [], ['Fiyatların girildiği tarih', AT.priceDate ? trDate(AT.priceDate) : '—']]);
+    for (let i = 2; i <= rows.length + 5; i++) ['F', 'G', 'H', 'I'].forEach(c => setFmt(w7, c + i, money));
+    w7['!cols'] = [{ wch: 26 }, { wch: 10 }, { wch: 7 }, { wch: 10 }, { wch: 24 }, { wch: 14 }, { wch: 16 }, { wch: 15 }, { wch: 14 }];
+    XLSX.utils.book_append_sheet(wb, w7, 'Varlıklar');
+  }
 
   const out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
   saveFile(`harcama-raporu-${m}.xlsx`, new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `${monthLabel(m)} raporu`);
@@ -1294,13 +1435,26 @@ function sampleData(){
 
 /* ---------- Olaylar ---------- */
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-kind],[data-idel],[data-iamt],#addRec,[data-delrec],[data-editrec],[data-unirule],[data-delimp],[data-go],[data-act],[data-renpay],[data-delpay],#addPay,[data-del],[data-ans],[data-notsub],[data-unrule],[data-all],#doImport,#cancelImport,#saveBudget,#saveLimits,#reportBtn,#prevM,#nextM,nav#tabs button');
+  const t = e.target.closest('[data-kind],[data-idel],[data-iamt],#addRec,[data-delrec],[data-editrec],[data-unirule],[data-delimp],[data-aedit],[data-adel],#savePrices,#aCancel,[data-go],[data-act],[data-renpay],[data-delpay],#addPay,[data-del],[data-ans],[data-notsub],[data-unrule],[data-all],#doImport,#cancelImport,#saveBudget,#saveLimits,#reportBtn,#prevM,#nextM,nav#tabs button');
   if (!t) return;
   if (t.tagName === 'A') e.preventDefault();
   if (t.matches('nav#tabs button')) return go(t.dataset.tab);
   if (t.dataset.go) return go(t.dataset.go);
   if (t.dataset.del) return delTxn(t.dataset.del);
   if (t.dataset.delimp) return deleteImport(t.dataset.delimp);
+  if (t.dataset.aedit){ ui.assetEdit = t.dataset.aedit; render(); $('#assetForm').scrollIntoView({ block: 'start' }); return; }
+  if (t.id === 'aCancel'){ ui.assetEdit = null; return render(); }
+  if (t.dataset.adel){
+    const a = db.assets.find(x => x.id === t.dataset.adel); if (!a) return;
+    if (!confirm(`“${kindOf(a.kind).n}${a.note ? ' – ' + a.note : ''}” listeden silinsin mi?`)) return;
+    db.assets = db.assets.filter(x => x !== a); if (ui.assetEdit === a.id) ui.assetEdit = null; save(); render(); return toast('Silindi.');
+  }
+  if (t.id === 'savePrices'){
+    let bad = false, n = 0;
+    document.querySelectorAll('[data-price]').forEach(i => { const v0 = i.value.trim(); if (!v0) return; const v = parseAmount(v0); if (v > 0){ const old = db.prices[i.dataset.price]; if (!old || old.p !== v || old.at !== todayStr()){ db.prices[i.dataset.price] = { p: r2(v), at: todayStr() }; n++; } } else bad = true; });
+    if (bad) return toast('Bazı fiyatlar anlaşılamadı. Sadece sayı yazın, ör. 3.250,50', 'warn');
+    save(); render(); return toast(n ? 'Fiyatlar kaydedildi, değerler güncellendi.' : 'Değişiklik yok.');
+  }
   if (t.dataset.kind){ ui.addKind = t.dataset.kind; render(); const f = $(ui.addKind === 'gelir' ? '#iDesc' : '#fDesc'); if (f) f.focus(); return; }
   if (t.dataset.idel){
     const x = db.incomes.find(y => y.id === t.dataset.idel); if (!x) return;
@@ -1397,6 +1551,7 @@ document.addEventListener('change', e => {
   if (t.dataset.cat) return setCat(t.dataset.cat, t.value);
   if (t.dataset.itype) return setIncType(t.dataset.itype, t.value);
   if (t.id === 'iType') return updateIncGuess();
+  if (t.id === 'aKind'){ ui.assetKind = t.value; const keep = { q: $('#aQty').value, p: $('#aPlace').value, n: $('#aNote').value, d: $('#aDate').value }; const ed = ui.assetEdit ? db.assets.find(a => a.id === ui.assetEdit) : null; renderVarlikKeep(keep, t.value); return; }
   if (ui.imp && t.dataset.ginc != null){ ui.imp.incs[+t.dataset.ginc].inc = t.checked; return render(); }
   if (ui.imp && t.dataset.gtype != null){ const x = ui.imp.incs[+t.dataset.gtype]; x.type = t.value; x.userSet = true; return render(); }
   if (t.dataset.pay){ const x = db.txns.find(y => y.id === t.dataset.pay); if (x){ if (t.value) x.pay = t.value; else delete x.pay; save(); render(); toast(`Ödeme yöntemi: ${payName(t.value)}`); } return; }
@@ -1430,7 +1585,7 @@ function addMethod(name){
   db.methods.push(n); save(); render(); toast(`“${n}” eklendi.`);
   return n;
 }
-document.addEventListener('submit', e => { if (e.target.id === 'addForm') addTxn(e); if (e.target.id === 'incForm') addIncome(e); });
+document.addEventListener('submit', e => { if (e.target.id === 'assetForm') return saveAsset(e); if (e.target.id === 'addForm') addTxn(e); if (e.target.id === 'incForm') addIncome(e); });
 
 function announceIncomes(added){ if (added.length) setTimeout(() => toast(added.map(r => `${incIcon(r.type)} ${r.name} (+${fmt0(r.amount)})`).join(', ') + ' gelir olarak eklendi.'), 400); }
 announceIncomes(applyRecurringIncomes());
