@@ -131,6 +131,10 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--acc);outli
 .seg button{border:0;background:none;padding:6px 12px;border-radius:9px;font-weight:600;font-size:14px;color:var(--muted)}
 .seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.1)}
 .tx .a.plus{color:var(--good)}
+.imprec{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 14px;border-top:1px solid var(--line)}
+.imprec:first-child{border-top:0}
+.imprec small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+.imprec b{word-break:break-word}
 .amtbtn{border:0;background:none;padding:0;font:inherit;color:inherit;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
 .cards3{grid-template-columns:repeat(3,1fr)}
 .recform{display:grid;grid-template-columns:1fr 110px 140px 170px auto;gap:10px;align-items:end;margin-top:12px}
@@ -351,7 +355,7 @@ function parseAmount(v){
 
 /* ---------- Veri deposu ---------- */
 let storageOK = true;
-function defaults(){ return { v: 1, budget: 0, limits: {}, txns: [], rules: {}, subs: {}, methods: ['Nakit', 'Kredi kartı', 'Banka kartı'], lastPay: '', lastImportPay: '', incomes: [], recInc: [], recDone: {}, incRules: {} }; }
+function defaults(){ return { v: 1, budget: 0, limits: {}, txns: [], rules: {}, subs: {}, methods: ['Nakit', 'Kredi kartı', 'Banka kartı'], lastPay: '', lastImportPay: '', incomes: [], recInc: [], recDone: {}, incRules: {}, imports: [] }; }
 function load(){
   try {
     localStorage.setItem(KEY + '.test', '1'); localStorage.removeItem(KEY + '.test');
@@ -918,6 +922,7 @@ function renderYukle(){
       <input type="file" id="fileIn" accept=".csv,.txt,.xlsx,.xls,.xlsm,.ods" hidden>
     </label>
     <p class="hint">Bankanızın internet şubesinden veya uygulamasından “Hesap hareketleri” ya da “Kart ekstresi” sayfasını açıp <b>Excel</b> veya <b>CSV</b> olarak indirin (PDF olmaz). Dosya sadece bu cihazda okunur, hiçbir yere gönderilmez. Aynı ekstreyi iki kez yüklerseniz uygulama tekrar eden satırları ekleMEZ.</p>`;
+  if (!I) h += importsList();
   if (I){
     const opt = (sel, allowNone) => (allowNone ? `<option value="-1">— yok —</option>` : '') + I.headers.map((x, j) => `<option value="${j}" ${j === sel ? 'selected' : ''}>${esc(x)}</option>`).join('');
     const nInc = I.items.filter(x => x.inc).length, total = I.items.filter(x => x.inc).reduce((s, x) => s + x.amount, 0);
@@ -965,15 +970,70 @@ function renderYukle(){
   drop.addEventListener('drop', e => handleFile(e.dataTransfer.files[0]));
   $('#fileIn').addEventListener('change', e => { handleFile(e.target.files[0]); e.target.value = ''; });
 }
+/* ---------- Yüklenen ekstreler ---------- */
+// Her ekstre yüklemesini, içinden gelen harcama ve gelirlerle birlikte listeler.
+// Bu özellikten önce yüklenenler (işaretsiz) yükleme anına göre gruplanır.
+function importBatches(){
+  const map = {};
+  const add = (t, kind) => {
+    let id = t.imp;
+    if (!id){ const ts = parseInt(String(t.id).slice(0, 8), 36); id = 'eski-' + (isFinite(ts) ? Math.floor(ts / 5000) : 'x'); }
+    const b = map[id] = map[id] || { id, txns: [], incs: [], ts: Infinity };
+    (kind === 'g' ? b.incs : b.txns).push(t);
+    const ts = parseInt(String(t.id).slice(0, 8), 36); if (isFinite(ts) && ts < b.ts) b.ts = ts;
+  };
+  db.txns.filter(t => t.src === 'ekstre').forEach(t => add(t, 'h'));
+  db.incomes.filter(t => t.src === 'ekstre').forEach(t => add(t, 'g'));
+  const out = Object.values(map).map(b => {
+    const rec = db.imports.find(r => r.id === b.id);
+    const all = [...b.txns, ...b.incs].map(t => t.date).sort();
+    return { ...b, file: rec ? rec.file : 'Önceden yüklenmiş ekstre', at: rec ? rec.at : (isFinite(b.ts) ? new Date(b.ts).toISOString() : ''),
+      pay: rec ? rec.pay : (b.txns.find(t => t.pay) || {}).pay || '', from: all[0], to: all[all.length - 1],
+      spent: b.txns.reduce((a, t) => a + t.amount, 0), got: b.incs.reduce((a, t) => a + t.amount, 0) };
+  });
+  return out.sort((a, b) => (b.at || '') < (a.at || '') ? -1 : 1);
+}
+function importsList(){
+  const bs = importBatches();
+  if (!bs.length) return '';
+  const when = iso => { if (!iso) return ''; const d = new Date(iso); return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+  return `<h2>Yüklediğim ekstreler</h2>
+    <p class="hint">Bir ekstreyi kaldırırsanız ondan gelen tüm harcamalar ve gelirler silinir. Elle girdikleriniz ve diğer ekstreler etkilenmez.</p>
+    <div class="list">${bs.map(b => `<div class="imprec">
+      <div><b>📄 ${esc(b.file)}</b>
+        <small>${b.from ? `${trDate(b.from)} – ${trDate(b.to)}` : ''}${b.at ? ` · yüklendi: ${when(b.at)}` : ''}${b.pay ? ` · ${payIcon(b.pay)} ${esc(b.pay)}` : ''}</small>
+        <small>${b.txns.length} harcama (${fmt(b.spent)})${b.incs.length ? ` · ${b.incs.length} gelir (+${fmt(b.got)})` : ''}</small></div>
+      <button class="btn danger small" data-delimp="${esc(b.id)}">🗑️ Kaldır</button>
+    </div>`).join('')}</div>`;
+}
+function deleteImport(id){
+  const b = importBatches().find(x => x.id === id); if (!b) return;
+  const n = b.txns.length, g = b.incs.length;
+  if (!confirm(`“${b.file}” kaldırılsın mı?\n\nBu ekstreden gelen ${n} harcama${g ? ` ve ${g} gelir` : ''} silinecek. Bu işlem geri alınamaz.\n\nElle girdikleriniz ve diğer ekstreler etkilenmez.`)) return;
+  const tx = new Set(b.txns), inc = new Set(b.incs);
+  const months = new Set(b.incs.map(t => t.date.slice(0, 7)));
+  db.txns = db.txns.filter(t => !tx.has(t));
+  db.incomes = db.incomes.filter(t => !inc.has(t));
+  db.imports = db.imports.filter(r => r.id !== id);
+  // bu ekstredeki maaş, kendiliğinden eklenen maaşın yerine geçmişti: o aylarda gelir kalmadıysa düzenli geliri geri getir
+  for (const r of db.recInc) for (const m of months){
+    if (db.recDone[r.id + '|' + m] && !db.incomes.some(t => t.date.startsWith(m) && t.type === r.type)) delete db.recDone[r.id + '|' + m];
+  }
+  save();
+  const back = applyRecurringIncomes();
+  render();
+  toast(`Kaldırıldı: ${n} harcama${g ? ` ve ${g} gelir` : ''} silindi.${back.length ? ` Düzenli geliriniz (${back.map(r => r.name).join(', ')}) yeniden eklendi.` : ''}`);
+}
 function doImport(){
   const I = ui.imp; if (!I) return;
+  const batch = uid();
   const chosen = I.items.filter(x => x.inc);
   const months = {};
   const touched = new Set();
   const before = {};
   chosen.forEach(x => { const k = x.date.slice(0, 7) + '|' + x.cat; if (!(k in before)) before[k] = limitPct(x.date.slice(0, 7), x.cat); });
   for (const x of chosen){
-    const t = { id: uid(), date: x.date, desc: x.desc, amount: x.amount, cat: x.cat, mkey: merchantKey(x.desc), src: 'ekstre' };
+    const t = { id: uid(), date: x.date, desc: x.desc, amount: x.amount, cat: x.cat, mkey: merchantKey(x.desc), src: 'ekstre', imp: batch };
     if (I.pay) t.pay = I.pay;
     if (x.userSet){ t.manual = true; db.rules[t.mkey] = x.cat; }
     db.txns.push(t);
@@ -986,11 +1046,12 @@ function doImport(){
     // aynı ay kendiliğinden eklenen (düzenli) aynı türdeki geliri gerçeğiyle değiştir
     const autos = db.incomes.filter(t => t.src === 'duzenli' && t.type === x.type && t.date.startsWith(m));
     if (autos.length){ const a = autos.sort((p, q) => Math.abs(p.amount - x.amount) - Math.abs(q.amount - x.amount))[0]; db.incomes = db.incomes.filter(t => t !== a); }
-    const t = { id: uid(), date: x.date, desc: x.desc, amount: x.amount, type: x.type, mkey: incomeKey(x.desc), src: 'ekstre' };
+    const t = { id: uid(), date: x.date, desc: x.desc, amount: x.amount, type: x.type, mkey: incomeKey(x.desc), src: 'ekstre', imp: batch };
     if (x.userSet){ t.manual = true; db.incRules[t.mkey] = x.type; }
     db.incomes.push(t);
     months[m] = (months[m] || 0) + 1;
   }
+  if (chosen.length || gChosen.length) db.imports.push({ id: batch, file: I.file, at: new Date().toISOString(), pay: I.pay || '' });
   db.lastImportPay = I.pay || '';
   save();
   ui.imp = null;
@@ -1097,7 +1158,7 @@ function renderAyarlar(){
       ${nSample ? `<button class="btn ghost" data-act="unsample">🧹 Örnek verileri sil (${nSample})</button>` : `<button class="btn ghost" data-act="sample">🧪 Örnek veri ekle</button>`}
       <button class="btn danger" data-act="reset">🗑️ Tüm verileri sil</button>
     </div>
-    <p class="hint">🔒 Bu uygulama verilerinizi hiçbir yere göndermez. Tüm hesaplamalar bu cihazda yapılır, veriler bu cihazda saklanır. · Sürüm 4</p>`;
+    <p class="hint">🔒 Bu uygulama verilerinizi hiçbir yere göndermez. Tüm hesaplamalar bu cihazda yapılır, veriler bu cihazda saklanır. · Sürüm 5</p>`;
 }
 
 /* ---------- EXCEL RAPORU ---------- */
@@ -1233,12 +1294,13 @@ function sampleData(){
 
 /* ---------- Olaylar ---------- */
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-kind],[data-idel],[data-iamt],#addRec,[data-delrec],[data-editrec],[data-unirule],[data-go],[data-act],[data-renpay],[data-delpay],#addPay,[data-del],[data-ans],[data-notsub],[data-unrule],[data-all],#doImport,#cancelImport,#saveBudget,#saveLimits,#reportBtn,#prevM,#nextM,nav#tabs button');
+  const t = e.target.closest('[data-kind],[data-idel],[data-iamt],#addRec,[data-delrec],[data-editrec],[data-unirule],[data-delimp],[data-go],[data-act],[data-renpay],[data-delpay],#addPay,[data-del],[data-ans],[data-notsub],[data-unrule],[data-all],#doImport,#cancelImport,#saveBudget,#saveLimits,#reportBtn,#prevM,#nextM,nav#tabs button');
   if (!t) return;
   if (t.tagName === 'A') e.preventDefault();
   if (t.matches('nav#tabs button')) return go(t.dataset.tab);
   if (t.dataset.go) return go(t.dataset.go);
   if (t.dataset.del) return delTxn(t.dataset.del);
+  if (t.dataset.delimp) return deleteImport(t.dataset.delimp);
   if (t.dataset.kind){ ui.addKind = t.dataset.kind; render(); const f = $(ui.addKind === 'gelir' ? '#iDesc' : '#fDesc'); if (f) f.focus(); return; }
   if (t.dataset.idel){
     const x = db.incomes.find(y => y.id === t.dataset.idel); if (!x) return;
