@@ -242,6 +242,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
    Veriler tarayıcının yerel deposunda (localStorage) durur.
    ========================================================= */
 const KEY = 'harcamaTakip.v1';
+const APP_VERSION = 7;
+const HAS_SW = 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost');
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const AYLAR = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
@@ -1286,7 +1288,8 @@ function renderAyarlar(){
       ${nSample ? `<button class="btn ghost" data-act="unsample">🧹 Örnek verileri sil (${nSample})</button>` : `<button class="btn ghost" data-act="sample">🧪 Örnek veri ekle</button>`}
       <button class="btn danger" data-act="reset">🗑️ Tüm verileri sil</button>
     </div>
-    <p class="hint">🔒 Bu uygulama verilerinizi hiçbir yere göndermez. Tüm hesaplamalar bu cihazda yapılır, veriler bu cihazda saklanır. · Sürüm 6</p>`;
+    <p class="hint">🔒 Bu uygulama verilerinizi hiçbir yere göndermez. Tüm hesaplamalar bu cihazda yapılır, veriler bu cihazda saklanır. · Sürüm ${APP_VERSION}</p>
+    ${HAS_SW ? `<div class="toolbar"><button class="btn ghost small" data-act="update">🔄 Güncellemeyi kontrol et</button></div>` : ''}`;
 }
 
 /* ---------- EXCEL RAPORU ---------- */
@@ -1538,6 +1541,7 @@ document.addEventListener('click', e => {
   if (act === 'sample') return sampleData();
   if (act === 'unsample'){ db.txns = db.txns.filter(x => x.src !== 'ornek'); db.incomes = db.incomes.filter(x => x.src !== 'ornek'); save(); render(); return toast('Örnek veriler silindi.'); }
   if (act === 'backup') return backup();
+  if (act === 'update') return checkUpdate();
   if (act === 'restore') return $('#restoreFile').click();
   if (act === 'reset'){
     if (!confirm('TÜM harcamalar, limitler ve öğrenilenler silinecek. Emin misiniz?')) return;
@@ -1597,7 +1601,33 @@ if (IS_IOS && !IS_STANDALONE && /^https?:$/.test(location.protocol)) $('#install
 // Tarayıcıdan verileri kalıcı tutmasını iste
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 // İnternetsiz çalışma (sadece internet sayfası sürümünde)
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (HAS_SW){
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloading = false;
+  // yeni sürüm devreye girince sayfayı bir kez yenile
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloading) return;
+    reloading = true; try { sessionStorage.setItem('ht.updated', '1'); } catch (e) {}
+    location.reload();
+  });
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    reg.update().catch(() => {});
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+  }).catch(() => {});
+  try { if (sessionStorage.getItem('ht.updated')){ sessionStorage.removeItem('ht.updated'); setTimeout(() => toast(`Uygulama güncellendi (Sürüm ${APP_VERSION}).`), 600); } } catch (e) {}
+}
+async function checkUpdate(){
+  if (!navigator.onLine) return toast('Güncelleme için internete bağlanın.', 'warn');
+  toast('Güncelleme kontrol ediliyor…');
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    if (reg) await reg.update();
+    // sadece uygulama dosyalarının kopyası silinir; verileriniz silinmez
+    const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k)));
+  } catch (e) {}
+  try { sessionStorage.setItem('ht.updated', '1'); } catch (e) {}
+  location.reload();
+}
 </script>
 </body>
 </html>
